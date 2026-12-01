@@ -7,7 +7,7 @@ import { useRouter } from "next/navigation";
 import Sidebar from "@/components/layout/Sidebar";
 import Header from "@/components/layout/Header";
 import BottomNavigation from "@/components/layout/BottomNavigation";
-
+import DeliveryOrderOffer from "@/components/dashboard/DeliveryOrderOffer";
 import api from "@/api/axios";
 import { logoutDeliveryPartner } from "@/api/auth_apis";
 
@@ -82,9 +82,13 @@ export default function DashboardLayout({ children }) {
       <div className="min-h-screen lg:pl-[260px]">
         <Header />
 
-        <main className="mx-auto w-full max-w-[1600px] px-4 py-6 sm:px-7 sm:py-8 lg:px-9">
-          {children}
-        </main>
+<main className="mx-auto w-full max-w-[1600px] px-4 py-6 sm:px-7 sm:py-8 lg:px-9">
+
+  {/* REAL-TIME DELIVERY ORDER OFFER */}
+  <DeliveryOrderOffer />
+
+  {children}
+</main>
       </div>
 
       <BottomNavigation />
