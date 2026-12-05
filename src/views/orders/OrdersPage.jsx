@@ -1,6 +1,8 @@
 
 "use client";
 
+import PdfDownloadButton from "@/components/common/PdfDownloadButton";
+
 import { useCallback, useEffect, useMemo, useState } from "react";
 import {
   Search,
@@ -276,7 +278,7 @@ export default function OrdersPage() {
         title="My Orders"
         description="View and manage your assigned delivery orders."
         action={
-          <button
+          <div className="flex flex-wrap gap-2"><PdfDownloadButton title="Assigned orders" columns={[{label:"Order",key:"orderNumber"},{label:"Customer",key:"customer"},{label:"Phone",key:"phone"},{label:"Items",key:"itemCount"},{label:"Total",key:"total"},{label:"Status",key:"status"},{label:"Address",key:"address"}]} rows={filteredOrders} filename="assigned-orders" /><button
             type="button"
             onClick={() => fetchAssignedOrder(true)}
             disabled={refreshing || loading || Boolean(actionLoading)}
@@ -287,7 +289,7 @@ export default function OrdersPage() {
               className={refreshing ? "animate-spin" : ""}
             />
             {refreshing ? "Refreshing..." : "Refresh"}
-          </button>
+          </button></div>
         }
       />
 

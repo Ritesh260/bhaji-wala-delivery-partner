@@ -348,7 +348,7 @@ if (!locationSaved) {
       {!isOnline && (
         <div className="mt-4 flex items-center gap-2 text-sm text-gray-500">
           <ShieldCheck size={17} />
-          <span>You won't receive new delivery offers while offline.</span>
+          <span>You won&apos;t receive new delivery offers while offline.</span>
         </div>
       )}
 

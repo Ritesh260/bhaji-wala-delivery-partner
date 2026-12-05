@@ -149,6 +149,18 @@ export default function DeliveryOrderOffer() {
       removeOffer(data?.orderId);
     });
 
+    const notifyFinancialUpdate = (eventName) => (data) => {
+      if (typeof window !== "undefined") window.dispatchEvent(new CustomEvent("partnerFinanceUpdated", { detail: { eventName, data } }));
+    };
+    socket.on("partner:earning-credited", notifyFinancialUpdate("earning"));
+    socket.on("partner:payout-updated", notifyFinancialUpdate("payout"));
+    socket.on("partner:cod-settlement-updated", notifyFinancialUpdate("cod"));
+    socket.on("partner:delivery-issue-updated", notifyFinancialUpdate("issue"));
+    socket.on("partner:order-cancelled", (data) => {
+      if (data?.orderId) removeOffer(data.orderId);
+      notifyFinancialUpdate("order-cancelled")(data);
+    });
+
     return () => {
       console.log("Cleaning up delivery partner socket...");
 

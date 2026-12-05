@@ -1,50 +1,18 @@
+"use client";
 
-import { ArrowUpRight, Wallet, IndianRupee, Clock3 } from "lucide-react";
+import { useEffect, useState } from "react";
+import Link from "next/link";
+import { ArrowUpRight, Wallet } from "lucide-react";
+import { getPartnerFinanceSummary } from "@/api/delivery_apis";
 
 export default function EarningsOverview() {
-  return (
-    <section className="overflow-hidden rounded-2xl border border-gray-100 bg-white shadow-sm">
-      <div className="flex flex-col justify-between gap-4 border-b border-gray-100 p-5 sm:flex-row sm:items-center sm:p-6">
-        <div>
-          <p className="text-sm font-semibold text-gray-500">
-            Today's Earnings
-          </p>
-
-          <div className="mt-2 flex items-center gap-1">
-            <IndianRupee size={25} className="text-gray-900" />
-            <h2 className="text-3xl font-extrabold tracking-tight text-gray-900">
-              850
-            </h2>
-          </div>
-
-          <p className="mt-2 flex items-center gap-1 text-xs font-semibold text-green-600">
-            <ArrowUpRight size={15} />
-            Great work! Keep it going.
-          </p>
-        </div>
-
-        <div className="flex h-14 w-14 items-center justify-center rounded-2xl bg-[#eaf7ee] text-[#16833b]">
-          <Wallet size={27} />
-        </div>
-      </div>
-
-      <div className="grid grid-cols-2 divide-x divide-gray-100">
-        <div className="p-5">
-          <div className="flex items-center gap-2 text-gray-400">
-            <Clock3 size={16} />
-            <span className="text-xs font-medium">This Week</span>
-          </div>
-          <h3 className="mt-2 text-xl font-bold text-gray-900">₹4,250</h3>
-        </div>
-
-        <div className="p-5">
-          <div className="flex items-center gap-2 text-gray-400">
-            <Wallet size={16} />
-            <span className="text-xs font-medium">This Month</span>
-          </div>
-          <h3 className="mt-2 text-xl font-bold text-gray-900">₹12,850</h3>
-        </div>
-      </div>
-    </section>
-  );
+  const [summary, setSummary] = useState(null);
+  const [error, setError] = useState("");
+  useEffect(() => { let active = true; getPartnerFinanceSummary().then(({ data }) => { if (active) setSummary(data.summary); }).catch((err) => { if (active) setError(err.response?.data?.message || "Earnings unavailable"); }); return () => { active = false; }; }, []);
+  const amount = Number(summary?.todayEarnings || 0).toLocaleString("en-IN", { maximumFractionDigits: 0 });
+  return <section className="h-full rounded-2xl bg-[#16833b] p-5 text-white shadow-sm sm:p-6">
+    <div className="flex items-center justify-between"><span className="flex h-11 w-11 items-center justify-center rounded-xl bg-white/15"><Wallet size={21} /></span><Link href="/dashboard/earnings" className="rounded-lg p-2 hover:bg-white/10" aria-label="View earnings"><ArrowUpRight size={19} /></Link></div>
+    <p className="mt-5 text-sm text-green-100">Today&apos;s earnings</p><h2 className="mt-1 text-3xl font-extrabold">{summary ? `₹${amount}` : error ? "—" : "Loading…"}</h2>
+    <div className="mt-5 grid grid-cols-2 gap-3 border-t border-white/20 pt-4 text-xs"><p className="text-green-100">Available balance<b className="mt-1 block text-base text-white">₹{Number(summary?.availableBalance || 0).toLocaleString("en-IN")}</b></p><p className="text-green-100">Completed today<b className="mt-1 block text-base text-white">{summary?.todayDeliveries || 0}</b></p></div>
+  </section>;
 }

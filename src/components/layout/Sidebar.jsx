@@ -1,7 +1,7 @@
 
 "use client";
 
-import { Suspense } from "react";
+import { Suspense, useEffect, useState } from "react";
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
 import {
@@ -17,6 +17,7 @@ import {
 } from "lucide-react";
 
 import { logoutDeliveryPartner } from "@/api/auth_apis";
+import { getPartnerNotifications } from "@/api/delivery_apis";
 
 const menuItems = [
   { label: "Dashboard", href: "/dashboard", icon: LayoutDashboard },
@@ -30,6 +31,19 @@ const menuItems = [
 function SidebarContent() {
   const pathname = usePathname();
   const router = useRouter();
+  const [notificationCount, setNotificationCount] = useState(0);
+
+  useEffect(() => {
+    let active = true;
+    const refresh = async () => {
+      try { const { data } = await getPartnerNotifications(); if (active) setNotificationCount(data.notifications?.length || 0); }
+      catch { if (active) setNotificationCount(0); }
+    };
+    refresh();
+    window.addEventListener("partnerFinanceUpdated", refresh);
+    const timer = window.setInterval(refresh, 60000);
+    return () => { active = false; window.clearInterval(timer); window.removeEventListener("partnerFinanceUpdated", refresh); };
+  }, []);
 
   const handleLogout = () => {
     logoutDeliveryPartner();
@@ -80,8 +94,8 @@ function SidebarContent() {
                 <Icon size={19} />
                 {item.label}
 
-                {item.label === "Notifications" && (
-                  <span className="ml-auto h-2 w-2 rounded-full bg-orange-500" />
+                {item.label === "Notifications" && notificationCount > 0 && (
+                  <span className="ml-auto rounded-full bg-orange-100 px-2 py-0.5 text-[10px] font-bold text-orange-700">{notificationCount > 99 ? "99+" : notificationCount}</span>
                 )}
               </Link>
             );

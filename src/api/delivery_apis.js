@@ -54,14 +54,31 @@ export const rejectOrderOffer = (orderId, reason = "") => {
 };
 
 // UPDATE ORDER STATUS
-export const updatePartnerOrderStatus = (orderId, orderStatus) => {
+// UPDATE ORDER STATUS
+export const updatePartnerOrderStatus = (
+  orderId,
+  orderStatus,
+  extraData = {}
+) => {
   return api.patch(
     `/delivery-partners/orders/${orderId}/status`,
     {
       status: orderStatus,
+      ...extraData,
     }
   );
 };
 // Update delivery partner live GPS location
 export const updatePartnerLocation = (locationData) =>
   api.patch("/delivery-partners/location", locationData);
+
+export const getPartnerFinanceSummary = () => api.get("/delivery-partners/finance/summary");
+export const getPartnerEarnings = (params = {}) => api.get("/delivery-partners/finance/earnings", { params });
+export const getPartnerDeliveryHistory = (params = {}) => api.get("/delivery-partners/finance/deliveries", { params });
+export const getPartnerNotifications = () => api.get("/delivery-partners/finance/notifications");
+export const requestPartnerPayout = (amount) => api.post("/delivery-partners/finance/payouts", { amount });
+export const getPartnerPayouts = () => api.get("/delivery-partners/finance/payouts");
+export const getPartnerCOD = () => api.get("/delivery-partners/finance/cod");
+export const getPartnerBankDetails = () => api.get("/delivery-partners/finance/bank-details");
+export const updatePartnerBankDetails = (bankDetails) => api.patch("/delivery-partners/finance/bank-details", bankDetails);
+export const reportDeliveryIssue = (orderId, data) => api.post(`/delivery-partners/finance/orders/${orderId}/issues`, data);
