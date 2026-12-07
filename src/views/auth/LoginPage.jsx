@@ -1,79 +1,100 @@
 
 "use client";
 
-import { useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import {
   Leaf,
-  Phone,
-  Lock,
-  Eye,
-  EyeOff,
   ArrowRight,
   Bike,
+  Loader2,
+  ShieldCheck,
 } from "lucide-react";
 
 import {
   loginDeliveryPartner,
+  requestDeliveryPartnerOtp,
+  resendDeliveryPartnerOtp,
   logoutDeliveryPartner,
 } from "@/api/auth_apis";
 
 export default function LoginPage() {
   const router = useRouter();
 
-  const [showPassword, setShowPassword] = useState(false);
   const [identifier, setIdentifier] = useState("");
-  const [password, setPassword] = useState("");
+  const [maskedEmail, setMaskedEmail] = useState("");
+  const [otp, setOtp] = useState("");
+  const [step, setStep] = useState("mobile");
+  const [resendSeconds, setResendSeconds] = useState(0);
+  const [expiresIn, setExpiresIn] = useState(0);
   const [loading, setLoading] = useState(false);
   const [toast, setToast] = useState(null);
+  const otpInput = useRef(null);
+
+  useEffect(() => {
+    if (!resendSeconds) return undefined;
+    const timer = window.setTimeout(() => setResendSeconds((value) => value - 1), 1000);
+    return () => window.clearTimeout(timer);
+  }, [resendSeconds]);
+
+  useEffect(() => {
+    if (step !== "otp" || !expiresIn) return undefined;
+    const timer = window.setTimeout(() => setExpiresIn((value) => value - 1), 1000);
+    return () => window.clearTimeout(timer);
+  }, [step, expiresIn]);
+
+  useEffect(() => {
+    if (step !== "otp") return undefined;
+    const timer = window.setTimeout(() => otpInput.current?.focus(), 0);
+    return () => window.clearTimeout(timer);
+  }, [step]);
 
   const showMessage = (type, message) => {
     setToast({ type, message });
   };
 
+  const handleRequestOtp = async (resend = false) => {
+    if (loading || (resend && resendSeconds > 0)) return;
+    setToast(null);
+    const value = identifier.trim();
+    const validIdentifier = value.includes("@")
+      ? /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(value)
+      : /^[6-9]\d{9}$/.test(value);
+    if (!validIdentifier) {
+      showMessage("error", "Enter your registered 10-digit mobile number or email address.");
+      return;
+    }
+    try {
+      setLoading(true);
+      const response = resend
+        ? await resendDeliveryPartnerOtp(value)
+        : await requestDeliveryPartnerOtp(value);
+      setStep("otp");
+      setMaskedEmail(response.data.maskedEmail || "your registered email");
+      setOtp("");
+      setResendSeconds(60);
+      setExpiresIn(300);
+      showMessage("info", `A verification code was sent to ${response.data.maskedEmail || "your registered email"}.`);
+    } catch (error) {
+      showMessage("error", error.response?.data?.message || "Unable to request a code. Please try again.");
+    } finally {
+      setLoading(false);
+    }
+  };
+
   const handleLogin = async (e) => {
     e.preventDefault();
     setToast(null);
-
-    const value = identifier.trim();
-
-    if (!value || !password) {
-      showMessage(
-        "error",
-        "Please enter your mobile number or email and password."
-      );
+    if (!/^\d{6}$/.test(otp)) {
+      showMessage("error", "Enter the 6-digit verification code.");
       return;
-    }
-
-    const isEmail = value.includes("@");
-
-    if (isEmail) {
-      const emailRegex = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
-
-      if (!emailRegex.test(value)) {
-        showMessage("error", "Please enter a valid email address.");
-        return;
-      }
-    } else {
-      const mobileRegex = /^[6-9]\d{9}$/;
-
-      if (!mobileRegex.test(value)) {
-        showMessage(
-          "error",
-          "Please enter a valid 10-digit mobile number or email."
-        );
-        return;
-      }
     }
 
     try {
       setLoading(true);
 
-      const response = await loginDeliveryPartner({
-        identifier: value,
-        password,
-      });
+      const response = await loginDeliveryPartner({ identifier: identifier.trim(), otp });
 
       const status = (
         response.data?.applicationStatus ||
@@ -112,7 +133,7 @@ export default function LoginPage() {
 
       const message =
         error.response?.data?.message ||
-        "Unable to login. Please check your details and try again.";
+        "Unable to verify this code. Please request a new one and try again.";
 
       showMessage("error", message);
     } finally {
@@ -125,6 +146,10 @@ export default function LoginPage() {
     success: "border-green-200 bg-green-50 text-green-700",
     info: "border-yellow-200 bg-yellow-50 text-yellow-800",
   };
+
+  const validIdentifier = identifier.includes("@")
+    ? /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(identifier.trim())
+    : /^[6-9]\d{9}$/.test(identifier.trim());
 
   return (
     <main className="flex min-h-screen items-center justify-center bg-[#f4f8f4] px-4 py-10">
@@ -171,7 +196,7 @@ export default function LoginPage() {
 
         {/* RIGHT PANEL */}
         <div className="flex items-center justify-center p-6 sm:p-10 lg:p-12">
-          <form onSubmit={handleLogin} className="w-full max-w-md">
+          <form onSubmit={step === "mobile" ? (event) => { event.preventDefault(); handleRequestOtp(); } : handleLogin} className="w-full max-w-md">
 
             {/* HEADING */}
             <div className="mb-8 text-center lg:text-left">
@@ -188,7 +213,7 @@ export default function LoginPage() {
               </h2>
 
               <p className="mt-2 text-sm text-gray-500">
-                Login to manage your deliveries.
+                Sign in with a one-time code sent to your registered email.
               </p>
             </div>
 
@@ -202,74 +227,29 @@ export default function LoginPage() {
               </div>
             )}
 
-            {/* MOBILE / EMAIL */}
-            <label className="mb-2 block text-sm font-semibold text-gray-700">
-              Mobile Number or Email
-            </label>
-
-            <div className="mb-5 flex items-center gap-3 rounded-xl border border-gray-200 px-4 py-3.5 transition focus-within:border-[#16833b]">
-              <Phone size={19} className="shrink-0 text-gray-400" />
-
-              <input
-                type="text"
-                value={identifier}
-                onChange={(e) => setIdentifier(e.target.value)}
-                placeholder="Enter mobile number or email"
-                autoComplete="username"
-                className="w-full text-sm outline-none"
-              />
-            </div>
-
-            {/* PASSWORD */}
-            <div className="mb-2 flex items-center justify-between">
-              <label className="text-sm font-semibold text-gray-700">
-                Password
-              </label>
-
-              <Link
-                href="/forgot-password"
-                className="text-xs font-bold text-[#16833b] hover:underline"
-              >
-                Forgot Password?
-              </Link>
-            </div>
-
-            <div className="flex items-center gap-3 rounded-xl border border-gray-200 px-4 py-3.5 transition focus-within:border-[#16833b]">
-              <Lock size={19} className="shrink-0 text-gray-400" />
-
-              <input
-                type={showPassword ? "text" : "password"}
-                value={password}
-                onChange={(e) => setPassword(e.target.value)}
-                placeholder="Enter your password"
-                autoComplete="current-password"
-                className="w-full text-sm outline-none"
-              />
-
-              <button
-                type="button"
-                onClick={() => setShowPassword(!showPassword)}
-                className="text-gray-400"
-                aria-label={showPassword ? "Hide password" : "Show password"}
-              >
-                {showPassword ? (
-                  <EyeOff size={19} />
-                ) : (
-                  <Eye size={19} />
-                )}
-              </button>
-            </div>
+            {step === "mobile" ? <>
+              <label htmlFor="partner-mobile" className="mb-2 block text-sm font-semibold text-gray-700">Mobile number or email</label>
+              <div className="mb-5 flex items-center overflow-hidden rounded-xl border border-gray-200 transition focus-within:border-[#16833b]">
+                <input id="partner-mobile" type="text" autoComplete="username" value={identifier} onChange={(event) => setIdentifier(event.target.value)} placeholder="Registered mobile or email" className="w-full px-4 py-3.5 text-sm outline-none" />
+              </div>
+            </> : <>
+              <div className="mb-5 flex items-center justify-between rounded-xl bg-green-50 p-3 text-sm text-green-800"><span>{maskedEmail}</span><button type="button" disabled={loading} onClick={() => { setStep("mobile"); setOtp(""); setToast(null); }} className="font-semibold underline">Change</button></div>
+              <label htmlFor="partner-otp" className="mb-2 block text-sm font-semibold text-gray-700">6-digit verification code</label>
+              <input ref={otpInput} id="partner-otp" type="text" inputMode="numeric" autoComplete="one-time-code" maxLength={6} value={otp} onChange={(event) => setOtp(event.target.value.replace(/\D/g, "").slice(0, 6))} placeholder="------" className="mb-4 w-full rounded-xl border border-gray-200 px-4 py-4 text-center text-2xl tracking-[0.6em] outline-none focus:border-[#16833b]" />
+              <p className="mb-3 flex items-center gap-2 text-xs text-gray-500"><ShieldCheck size={15} className="text-[#16833b]" /> Code expires in {Math.floor(expiresIn / 60)}:{String(expiresIn % 60).padStart(2, "0")}.</p>
+            </>}
 
             {/* LOGIN BUTTON */}
             <button
               type="submit"
-              disabled={loading}
+              disabled={loading || (step === "mobile" ? !validIdentifier : otp.length !== 6)}
               className="mt-7 flex w-full items-center justify-center gap-2 rounded-xl bg-[#16833b] py-3.5 text-sm font-bold text-white transition hover:bg-[#11652e] disabled:cursor-not-allowed disabled:opacity-60"
             >
-              {loading ? "Logging in..." : "Login to Dashboard"}
+              {loading ? <><Loader2 className="animate-spin" size={17} /> Please wait…</> : step === "mobile" ? <>Continue <ArrowRight size={17} /></> : "Verify and continue"}
 
-              {!loading && <ArrowRight size={17} />}
             </button>
+
+            {step === "otp" && <button type="button" disabled={loading || resendSeconds > 0} onClick={() => handleRequestOtp(true)} className="mt-3 w-full py-2 text-sm font-semibold text-[#16833b] disabled:text-gray-400">{resendSeconds ? `Resend code in ${resendSeconds}s` : "Resend code"}</button>}
 
             {/* CREATE ACCOUNT */}
             <div className="mt-7 text-center">

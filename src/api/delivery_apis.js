@@ -39,6 +39,9 @@ export const rejectAssignedOrder = (orderId) => {
 };
 
 // ACCEPT AUTOMATIC ORDER OFFER
+export const getCurrentOrderOffer = () =>
+  api.get("/delivery-partners/offers/current");
+
 export const acceptOrderOffer = (orderId) => {
   return api.patch(
     `/delivery-partners/offers/${orderId}/accept`

@@ -15,6 +15,7 @@ import {
 } from "lucide-react";
 
 import {
+  getCurrentOrderOffer,
   acceptOrderOffer,
   rejectOrderOffer,
 } from "@/api/delivery_apis";
@@ -79,6 +80,18 @@ export default function DeliveryOrderOffer() {
         "Delivery partner socket connected:",
         socket.id
       );
+
+      getCurrentOrderOffer()
+        .then(({ data }) => {
+          const currentOffer = data?.offer;
+          if (!currentOffer?.orderId || !currentOffer?.expiresAt) return;
+          offerRef.current = currentOffer;
+          setOffer(currentOffer);
+          setMessage("");
+        })
+        .catch((error) => {
+          console.error("Unable to recover current delivery offer:", error.message);
+        });
     });
 
     // CONNECTION ERROR
